@@ -97,6 +97,8 @@ npm test
 
 To make a single-page preview with sample data, run `node scripts/build-preview.js`.
 
+The website is the `docs` folder. It is not part of the npm package. After a change to the app, run `node scripts/build-preview.js --site` to rebuild its live demo.
+
 ## Licence
 
 MIT. dotlens is an independent project. It is not made or endorsed by Anthropic. Claude is a trademark of Anthropic.
