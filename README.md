@@ -2,6 +2,8 @@
 
 See what is in your `.claude` folder: what each file does, how often each skill, command and subagent is used, and an open estimate of how useful it is.
 
+**[Website](https://akhandagrwl-29.github.io/dotlens/)** · **[Live demo](https://akhandagrwl-29.github.io/dotlens/demo/)** with made-up data
+
 ```sh
 npx claude-dotlens
 ```
