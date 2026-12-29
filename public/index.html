@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>dotlens</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span>dotlens</a>
+  <nav aria-label="Sections">
+    <a href="#/" data-tab="home">Overview</a>
+    <a href="#/tools" data-tab="tools">Tools</a>
+    <a href="#/folder" data-tab="folder">Folder</a>
+    <a href="#/method" data-tab="method">How it works</a>
+  </nav>
+  <div class="actions">
+    <button type="button" id="refresh">Refresh</button>
+    <button type="button" id="theme" aria-label="Switch between light and dark">Theme</button>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="tip" role="status" hidden></div>
+<noscript>dotlens needs JavaScript. It runs only from this machine.</noscript>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

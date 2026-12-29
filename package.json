@@ -1,0 +1,19 @@
+{
+  "name": "dotlens",
+  "version": "0.1.0",
+  "description": "See what is in your .claude folder: what each file does, how often each skill, agent and command is used, and an open estimate of how useful it is. Runs only on your own machine.",
+  "type": "module",
+  "bin": { "dotlens": "bin/dotlens.js" },
+  "files": ["bin", "src", "public", "README.md", "LICENSE"],
+  "engines": { "node": ">=18.17" },
+  "scripts": {
+    "start": "node bin/dotlens.js",
+    "demo": "node bin/dotlens.js --demo",
+    "test": "node --test test/*.test.js"
+  },
+  "repository": { "type": "git", "url": "git+https://github.com/akhandagrwl-29/dotlens.git" },
+  "homepage": "https://github.com/akhandagrwl-29/dotlens#readme",
+  "bugs": "https://github.com/akhandagrwl-29/dotlens/issues",
+  "keywords": ["claude-code", "dotfiles", "skills", "dashboard", "localhost"],
+  "license": "MIT"
+}
