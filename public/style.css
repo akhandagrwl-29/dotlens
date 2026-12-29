@@ -74,7 +74,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 36px 28px 80px; }
 .punch i { height: 20px; border-radius: 3px; }
 .punch .l0 { background: #16345c; } .punch .l1 { background: #1d5aa8; } .punch .l2 { background: #338ced; } .punch .l3 { background: #84b9f3; } .punch .l4 { background: #e0efff; }
 .punch .cells i:not(.l0):hover { outline: 2px solid #fff; }
-.punch .under { margin-top: 8px; color: #c3d3e8; font-size: 13px; }
+.punch .under { margin-top: 8px; color: #c3d3e8; }
+.punch .under > span { font-size: 13px; } /* Not on .under: its columns are in em and must match the rows above. */
 .punch .ends { display: flex; justify-content: space-between; gap: 12px; }
 .punch .tot { text-align: right; white-space: nowrap; }
 .punch .key { display: flex; align-items: center; gap: 3px; }
@@ -122,7 +123,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 36px 28px 80px; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; align-items: center; }
 .filters input, .filters select { padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
-.filters input { flex: 1 1 220px; min-width: 0; }
+.filters input { flex: 1 1 160px; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { padding: 7px 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); cursor: pointer; }
 .chips button:hover { border-color: var(--axis); }
@@ -140,7 +141,8 @@ td:last-child, th:last-child { padding-right: 0; }
 .items tr.row:hover td { background: var(--sunk); }
 .items .title { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .items .desc { color: var(--soft); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag { display: inline-block; padding: 1px 7px; margin-left: 6px; border-radius: 6px; background: var(--sunk); color: var(--soft); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.names { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--sunk); color: var(--soft); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .spark { display: flex; align-items: flex-end; gap: 1px; height: 26px; border-bottom: 1px solid var(--axis); }
 .spark i { flex: 1; background: var(--blue); border-radius: 1px 1px 0 0; }
 .spark i.z { background: transparent; }
@@ -179,7 +181,7 @@ pre.file { margin-top: 12px; padding: 16px; max-height: 460px; overflow: auto; b
 .files .track { height: 6px; }
 .ic { width: 18px; height: 18px; fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linejoin: round; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
-.badges .tag { margin: 0; padding: 3px 9px; font-size: 13px; }
+.badges .tag { padding: 3px 9px; font-size: 13px; }
 .side dl { margin-top: 16px; display: grid; gap: 12px; }
 .side dt { font-size: 13px; color: var(--soft); }
 
@@ -216,7 +218,7 @@ pre.file { margin-top: 12px; padding: 16px; max-height: 460px; overflow: auto; b
   .files .track { display: none; }
   .items { min-width: 0; }
   .items .c-last, .items .c-spark { display: none; }
-  .items .c-name { width: 52%; } .items .c-uses { width: 16%; } .items .c-est { width: 32%; }
+  .items .c-name { width: 48%; } .items .c-uses { width: 20%; } .items .c-est { width: 32%; }
   .items th { white-space: normal; vertical-align: bottom; }
   .items td.num, .items th.num { padding-right: 14px; }
   .parts li { grid-template-columns: minmax(0, 1fr) 56px 3.5em; gap: 10px; }
@@ -224,7 +226,9 @@ pre.file { margin-top: 12px; padding: 16px; max-height: 460px; overflow: auto; b
   .hero { margin-top: -24px; }
   .hero .in { padding: 28px 16px 30px; }
   .hero h1 { font-size: 27px; }
-  .punch li, .punch .under { grid-template-columns: minmax(0, 8em) minmax(0, 1fr) 2.5em; gap: 8px; }
+  .punch li, .punch .under { grid-template-columns: minmax(0, 8em) minmax(0, 1fr) 3.4em; gap: 8px; }
+  .filters input { flex-basis: 100%; }
+  .filters select { flex: 1 1 0; min-width: 0; }
   .punch .cells { gap: 1px; }
   .punch .key { display: none; }
 }

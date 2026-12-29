@@ -11,8 +11,14 @@ const KEPT_DAYS = 30; // Claude Code's default for cleanupPeriodDays
 const mcpKey = (s) => s.replace(/[^A-Za-z0-9_-]/g, '_').toLowerCase();
 const rank = (i) => (i.source.id === 'you' ? 0 : i.source.id === 'account' ? 1 : i.off ? 3 : 2);
 
-/** Find which installed item a recorded name refers to. */
-export function makeResolver(items) {
+// Names that Claude Code itself uses. /review is its own command, not the "review" skill of some plugin.
+const BUILT_IN = new Set(['review', 'code-review', 'security-review', 'init', 'debug', 'simplify', 'loop', 'schedule', 'run', 'batch', 'plan', 'status', 'usage', 'model', 'config', 'help', 'memory', 'agents', 'skills', 'plugin', 'plugins', 'hooks', 'mcp', 'context', 'cost', 'doctor', 'login', 'logout', 'resume', 'rewind', 'export', 'permissions', 'claude-api', 'update-config']);
+
+/**
+ * Find which installed item a recorded name refers to. A plugin's item also answers to its name without the
+ * prefix, but only if no other plugin has the same one and Claude Code doesn't use that name itself.
+ */
+export function makeResolver(items, taken = new Set()) {
   const exact = new Map();
   const bare = new Map();
   const put = (map, group, key, item) => {
@@ -24,7 +30,10 @@ export function makeResolver(items) {
     const group = item.kind === 'agent' ? 'agent' : 'run';
     for (const a of item.aliases) {
       put(exact, group, a, item);
-      if (a.includes(':')) put(bare, group, a.split(':').at(-1), item);
+      const last = a.split(':').at(-1);
+      if (last === a || BUILT_IN.has(last) || taken.has(last)) continue;
+      const k = `${group}:${last}`;
+      bare.set(k, bare.has(k) && bare.get(k) !== item ? null : item);
     }
   }
   return (group, name) => exact.get(`${group}:${name}`) ?? bare.get(`${group}:${name}`) ?? null;
@@ -61,22 +70,32 @@ function usageOf(runs, { counter = null, typed = null, out = 0, listedIn = null,
   };
 }
 
+/** Say where an MCP server that is not in ~/.claude.json comes from, as far as its name tells. */
+function nameServer(key, plugins) {
+  const plugin = plugins.map((p) => [p.name, mcpKey(p.name)]).filter(([, k]) => key.startsWith(`plugin_${k}_`)).sort((a, b) => b[1].length - a[1].length)[0];
+  if (plugin) return { name: key.slice(`plugin_${plugin[1]}_`.length), source: { id: 'other', label: `${plugin[0]} plugin` }, description: `MCP server that comes with the ${plugin[0]} plugin.` };
+  if (key.startsWith('claude_ai_')) return { name: key.slice(10).replaceAll('_', ' '), source: { id: 'other', label: 'claude.ai' }, description: 'Connector from your claude.ai account.' };
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key)) return { name: `Connector ${key.slice(0, 8)}`, source: { id: 'other', label: 'claude.ai' }, description: `Connector from your claude.ai account. The records hold only its id, ${key}.` };
+  return { name: key, source: { id: 'other', label: 'Elsewhere' }, description: 'MCP server that was used, but is not set up in ~/.claude.json. It may come from the Claude app, a project or a plugin.' };
+}
+
 function insights({ items, usage, inventory, folder, now }) {
   const out = [];
   const add = (level, title, text, link = null) => out.push({ level, title, text, link });
   const days = usage.from ? Math.max(1, Math.round((now - usage.from) / DAY)) : 0;
 
   if (inventory.settings.status === 'invalid') add('problem', 'settings.json is not valid JSON', 'Claude Code skips a settings file it can\'t read. Run claude doctor to see the exact problem.', '#/folder/settings.json');
-  const own = items.filter((i) => ['skill', 'agent', 'command'].includes(i.kind) && !i.off);
+  const own = items.filter((i) => ['skill', 'agent', 'command'].includes(i.kind) && i.source.id !== 'other' && !i.off);
   const unused = own.filter((i) => i.usage.uses === 0);
   if (unused.length && days >= 7) {
-    const cost = unused.reduce((s, i) => s + i.listingTokens, 0);
-    add('idea', `${unused.length} of ${own.length} skills, commands and agents have no recorded use`, `Their descriptions add about ${cost.toLocaleString('en')} tokens to what Claude reads in each session. The records go back ${days} days.`, '#/tools?show=unused');
+    const l = usage.listing;
+    const cost = l ? `In your latest session the list of all ${l.skills} skills took about ${Math.ceil(l.chars / 4).toLocaleString('en')} tokens. Claude Code shortens descriptions to make them fit, so fewer skills leave more room for the ones you use. ` : '';
+    add('idea', `${unused.length} of ${own.length} skills, commands and agents have no recorded use`, `${cost}The records go back ${days} days.`, '#/tools?show=unused');
   }
   const noDesc = own.filter((i) => i.noDescription && i.kind !== 'command');
   if (noDesc.length) add('problem', `${noDesc.length} without a description`, `Claude decides when to use a skill or agent from its description: ${noDesc.slice(0, 4).map((i) => i.name).join(', ')}${noDesc.length > 4 ? '…' : ''}.`, '#/tools');
   for (const i of items.filter((x) => x.usage.estimate.runs >= MIN_RUNS && x.usage.trouble.failed / x.usage.estimate.runs >= 0.3).slice(0, 3)) {
-    add('problem', `${i.name} often fails`, `${i.usage.trouble.failed} of ${i.usage.estimate.runs} recorded runs ended in an error.`, `#/tools/${encodeURIComponent(i.id)}`);
+    add('problem', `${i.name} often fails`, `${i.usage.trouble.failed} of ${i.usage.estimate.runs} recorded ${i.kind === 'mcp' ? 'calls' : 'runs'} ended in an error.`, `#/tools/${encodeURIComponent(i.id)}`);
   }
   const main = inventory.instructions.find((i) => i.file === 'CLAUDE.md');
   if (main && main.lines > 200) add('idea', `CLAUDE.md is ${main.lines} lines long`, `It is read in every session, at about ${main.tokens.toLocaleString('en')} tokens. The Claude Code docs suggest staying under 200 lines and moving detailed steps into skills.`, '#/folder/CLAUDE.md');
@@ -94,7 +113,8 @@ export async function buildReport({ root, stateFile, cache, onProgress, demo = f
   ]);
   if (!tree) throw new Error(`Can't read ${root}`);
 
-  const resolve = makeResolver(inventory.items);
+  const offered = new Set(usage.sessions.flatMap((s) => [...s.listed]).filter((n) => !n.includes(':')));
+  const resolve = makeResolver(inventory.items, offered);
   const runsFor = new Map();
   const elsewhere = new Map();
   const otherCommands = new Map();
@@ -111,10 +131,17 @@ export async function buildReport({ root, stateFile, cache, onProgress, demo = f
   }
 
   const counters = new Map();
+  const otherCounters = new Map();
   for (const [name, c] of Object.entries(inventory.counters.skills ?? {})) {
     const item = resolve('run', name.toLowerCase());
     const count = Number(c?.usageCount) || 0;
-    if (!item || !count) continue;
+    if (!count) continue;
+    if (!item) {
+      const key = `skill:${name.toLowerCase()}`;
+      otherCounters.set(key, { count, last: Number(c.lastUsedAt) || 0 });
+      if (!elsewhere.has(key)) elsewhere.set(key, []);
+      continue;
+    }
     const prev = counters.get(item);
     counters.set(item, { count: (prev?.count ?? 0) + count, last: Math.max(prev?.last ?? 0, Number(c.lastUsedAt) || 0) });
   }
@@ -152,13 +179,13 @@ export async function buildReport({ root, stateFile, cache, onProgress, demo = f
   }
   for (const [key, runs] of mcpRuns) {
     if (known.has(key)) continue;
-    items.push({ ...blank, id: `mcp:${key}`, kind: 'mcp', name: key, source: { id: 'other', label: 'Elsewhere' }, description: 'MCP server that was used, but is not set up in ~/.claude.json. It may come from a project, a plugin or claude.ai.', usage: usageOf(runs, { now }) });
+    items.push({ ...blank, id: `mcp:${key}`, kind: 'mcp', ...nameServer(key, inventory.plugins), usage: usageOf(runs, { now }) });
   }
   for (const [key, runs] of elsewhere) {
     const [kind, ...rest] = key.split(':');
     // Failed calls to a name that never worked are typos, not tools.
-    if (runs.every((r) => r.failed)) continue;
-    items.push({ ...blank, id: `other:${key}`, kind, name: rest.join(':'), source: { id: 'other', label: 'Elsewhere' }, description: `This ${kind} was used, but it is not in this folder. It is built into Claude Code, belongs to a project, or was removed.`, usage: usageOf(runs, { now }) });
+    if (runs.length && runs.every((r) => r.failed)) continue;
+    items.push({ ...blank, id: `other:${key}`, kind, name: rest.join(':'), source: { id: 'other', label: 'Elsewhere' }, description: `This ${kind} was used, but it is not in this folder. It is built into Claude Code, belongs to a project, or was removed.`, usage: usageOf(runs, { counter: otherCounters.get(key), typed: kind === 'skill' ? usage.history.typed[rest.join(':')] : null, now }) });
   }
 
   const summary = {

@@ -116,3 +116,65 @@ test('the highest record wins and records are never added up', async () => {
   assert.equal(get('two').usage.estimate.state, 'none');
   assert.equal(get('nope'), undefined);
 });
+
+const skill = (name) => `---\nname: ${name}\ndescription: About ${name}\n---\nBody`;
+const reportOf = async (files) => {
+  const root = await folder(files);
+  return (await buildReport({ root, stateFile: path.join(root, '.claude.json') })).report;
+};
+
+test('a call that was blocked before it started is neither a use nor an error', async () => {
+  const blocked = (id, text, kind) => ({ ...result(id, true, text), ...(kind ? { toolDenialKind: kind } : {}) });
+  const t = await read([
+    user('go'),
+    call('a', 'Skill', { skill: 'locked' }), blocked('a', '<tool_use_error>Skill locked cannot be used with Skill tool due to disable-model-invocation.'),
+    call('b', 'mcp__db__query', {}), blocked('b', 'The classifier gave no verdict', 'automode-unavailable'),
+    call('c', 'mcp__db__query', {}), blocked('c', 'Access denied; you need the PROCESS privilege'),
+    call('d', 'mcp__db__query', {}), blocked('d', "The user doesn't want to proceed with this tool use.", 'user-rejected'),
+  ]);
+  assert.deepEqual(t.runs.map((r) => [r.id, !!r.failed, !!r.declined]), [['c', true, false], ['d', false, true]]);
+  assert.equal(t.tools.mcp__db__query.errors, 1);
+});
+
+test('only the current copy of a synced plugin counts, and a plugin from two places is listed once', async () => {
+  const at = 'plugins/synced/acct';
+  const copy = (dir, name, s) => ({ [`${at}/${dir}/.claude-plugin/plugin.json`]: JSON.stringify({ name }), [`${at}/${dir}/skills/${s}/SKILL.md`]: skill(s) });
+  const files = {
+    ...copy('id-1', 'cloud', 'old'), ...copy('id-1~g2', 'cloud', 'older'), ...copy('id-1~g10', 'cloud', 'new'), ...copy('gone', 'gone', 'gone'), ...copy('kit', 'kit', 'plan-it'),
+    'plugins/installed_plugins.json': JSON.stringify({ plugins: { 'kit@shop': [{ version: '1' }] } }),
+    'plugins/cache/shop/kit/1/skills/plan-it/SKILL.md': skill('plan-it'),
+  };
+  const manifest = { [`${at}/manifest.json`]: JSON.stringify({ plugins: [{ name: 'id-1', generation: 10 }, { name: 'kit' }] }) };
+  const names = (r) => r.items.map((i) => i.name).sort();
+  assert.deepEqual(names(await reportOf({ ...files, ...manifest })), ['cloud:new', 'kit:plan-it']);
+  assert.deepEqual(names(await reportOf(files)), ['cloud:new', 'gone:gone', 'kit:plan-it'], 'without a manifest the highest number wins');
+});
+
+test('names go to the right owner', async () => {
+  const plugin = (name, ...skills) => Object.fromEntries(skills.map((s) => [`plugins/cache/shop/${name}/1/skills/${s}/SKILL.md`, skill(s)]));
+  const r = await reportOf({
+    'plugins/installed_plugins.json': JSON.stringify({ plugins: { 'one@shop': [{ version: '1' }], 'two@shop': [{ version: '1' }] } }),
+    ...plugin('one', 'code-review', 'discovery', 'shared'), ...plugin('two', 'shared'),
+    'skills/synced/acct/docs/SKILL.md': skill('docs'),
+    'history.jsonl': ['/discovery', '/shared', '/code-review'].map((display) => ({ display, timestamp: 1 })),
+    'projects/p/s1.jsonl': [user('go'), call('a', 'Skill', { skill: 'anthropic-skills:docs' }), result('a'), call('b', 'mcp__plugin_one_db__q', {}), result('b'), call('c', 'mcp__claude_ai_Google_Docs__q', {}), result('c')],
+    '.claude.json': JSON.stringify({ skillUsage: { 'code-review': { usageCount: 2, lastUsedAt: 5 } } }),
+  });
+  const uses = Object.fromEntries(r.items.map((i) => [`${i.name}|${i.source.label}`, i.usage.uses]));
+  assert.deepEqual(uses, { 'one:discovery|one': 1, 'one:code-review|one': 0, 'one:shared|one': 0, 'two:shared|two': 0, 'code-review|Elsewhere': 2, 'docs|claude.ai': 1, 'db|one plugin': 1, 'google docs|claude.ai': 1 });
+});
+
+test('notes next to agents are not agents, and imported instructions are counted', async () => {
+  const r = await reportOf({ 'agents/a.md': skill('a'), 'agents/memory/a.md': '# Notes', 'CLAUDE.md': '@MORE.md\nMail me@x.md or `@code.md`', 'MORE.md': 'More', 'code.md': 'x', 'x.md': 'x' });
+  assert.deepEqual(r.items.map((i) => i.name), ['a']);
+  assert.deepEqual(r.instructions.map((i) => i.file), ['CLAUDE.md', 'MORE.md']);
+});
+
+test('the cost of the skill list is the size Claude Code recorded', async () => {
+  const old = new Date(Date.now() - 20 * 86400000).toISOString();
+  const r = await reportOf({
+    'skills/a/SKILL.md': skill('a'),
+    'projects/p/s1.jsonl': [{ ...user('go'), timestamp: old }, row({ type: 'attachment', timestamp: old, attachment: { type: 'skill_listing', isInitial: true, names: ['a', 'b'], content: 'x'.repeat(4000) } })],
+  });
+  assert.match(r.insights[0].text, /all 2 skills took about 1,000 tokens/);
+});

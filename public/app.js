@@ -171,9 +171,11 @@ function usageGrid(list) {
     d.setDate(d.getDate() - n);
     return new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
   };
+  // Two servers can share a name, such as the Slack of a plugin and the one of claude.ai.
+  const label = (i) => (list.some((o) => o !== i && o.name === i.name) ? `${i.name} (${i.source.label})` : i.name);
   return el('div', { cls: 'punch' },
     el('ol', {}, list.map((i) => el('li', {},
-      el('a', { cls: 'nm', href: itemLink(i), title: i.name }, i.name),
+      el('a', { cls: 'nm', href: itemLink(i), title: label(i) }, label(i)),
       el('span', { cls: 'cells', role: 'img', 'aria-label': `Used on ${many(i.usage.spark.filter(Boolean).length, 'day')} of the last 30` }, i.usage.spark.map((v, d) => el('i', { cls: `l${level(v)}`, ...(v ? tipOn(many(v, 'use'), `${i.name}, ${day(29 - d)}`) : {}) }))),
       el('b', {}, short(i.usage.uses))))),
     el('div', { cls: 'under' }, el('span'), el('span', { cls: 'ends' }, el('span', {}, day(29)), el('span', { cls: 'key' }, 'Fewer', [1, 2, 3, 4].map((l) => el('i', { cls: `l${l}` })), 'more'), el('span', {}, 'Today')), el('span', { cls: 'tot' }, 'All uses')));
@@ -251,7 +253,7 @@ function tools(params) {
     const list = report.items.filter((i) => (view.kind === 'all' || i.kind === view.kind) && (view.show === 'all' || !i.usage.uses) && (!q || `${i.name} ${i.description} ${i.source.label}`.toLowerCase().includes(q))).sort((a, b) => by(a, b) || a.name.localeCompare(b.name));
     count.textContent = many(list.length, 'result');
     body.replaceChildren(...(list.length ? list.map((i) => el('tr', { cls: 'row' },
-      el('td', {}, el('div', {}, el('a', { cls: 'title', href: itemLink(i) }, i.name), el('span', { cls: 'tag' }, KIND[i.kind]), i.source.id !== 'you' && el('span', { cls: 'tag' }, i.source.label), i.off && el('span', { cls: 'tag' }, 'Off')), el('p', { cls: 'desc', title: i.description }, i.description || 'No description')),
+      el('td', {}, el('div', { cls: 'names' }, el('a', { cls: 'title', href: itemLink(i) }, i.name), el('span', { cls: 'tag' }, KIND[i.kind]), i.source.id !== 'you' && el('span', { cls: 'tag' }, i.source.label), i.off && el('span', { cls: 'tag' }, 'Off')), el('p', { cls: 'desc', title: i.description }, i.description || 'No description')),
       el('td', { cls: 'num' }, n0(i.usage.uses)),
       el('td', { cls: 'small c-last' }, ago(i.usage.last)),
       el('td', { cls: 'c-spark' }, spark(i.usage.spark, i.kind === 'mcp' ? 'calls' : 'runs')),
@@ -310,7 +312,7 @@ function toolPage(id) {
       u.records.transcripts && i.kind !== 'mcp' ? fact('Started by', [[u.by.you, 'you'], [u.by.claude, 'Claude'], [u.by.subagent, 'subagents']].filter(([n]) => n).map(([n, who]) => `${who} ${n0(n)}`).join(', ')) : null,
       u.listedIn !== null && !i.manualOnly && i.source.id !== 'other' ? fact('Offered to Claude', many(u.listedIn, 'session'), `used in ${n0(u.sessions)}`) : null,
       u.perUse ? fact('Text written per use', `about ${short(u.perUse)}`, 'tokens, as Claude Code attributes them') : null,
-      i.listingTokens ? fact('Cost in every session', `about ${n0(i.listingTokens)}`, 'tokens for its name and description') : null,
+      i.listingTokens ? fact('Cost in every session', `up to ${n0(i.listingTokens)}`, 'tokens for its name and description. Claude Code may shorten it') : null,
       i.bodyTokens ? fact('Cost when used', `about ${short(i.bodyTokens)}`, 'tokens for its instructions') : null,
       i.model ? fact('Model', i.model) : null)),
     el('div', { cls: 'grid two' }, estimateCard,

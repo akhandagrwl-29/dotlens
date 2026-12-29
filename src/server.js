@@ -38,13 +38,15 @@ export async function viewFile(root, rel) {
   } catch {
     return { status: 404, error: 'The file is no longer there.' };
   }
+  // A skill folder may itself be a link to somewhere else, in this folder or outside it. Files must stay inside that skill.
+  const parts = rel.split('/');
+  const top = parts[0] === 'skills' && parts.length > 2 ? await fs.realpath(path.join(root, parts[0], parts[1])).catch(() => null) : null;
+  const inSkill = !!top && isInside(top, real) && !isInside(top, realRoot);
   if (!isInside(realRoot, real)) {
-    // A skill folder may itself be a link to somewhere else. Files must stay inside that folder.
-    const parts = rel.split('/');
-    const top = parts[0] === 'skills' && parts.length > 2 ? await fs.realpath(path.join(root, parts[0], parts[1])).catch(() => null) : null;
-    if (!top || !isInside(top, real)) return { status: 403, error: 'This is a link to a file outside the folder, so it is not opened.' };
-  } else if (!describe(path.relative(realRoot, real).split(path.sep).join('/')).view) {
-    return { status: 403, error: 'This is a link to a file this app does not open.' };
+    if (!inSkill) return { status: 403, error: 'This is a link to a file outside the folder, so it is not opened.' };
+  } else {
+    const target = describe(path.relative(realRoot, real).split(path.sep).join('/'));
+    if (!target.view && !(inSkill && !target.known)) return { status: 403, error: 'This is a link to a file this app does not open.' };
   }
   if (!(await fs.stat(real)).isFile()) return { status: 400, error: 'That is not a file.' };
   const t = await readText(real, MAX_VIEW);

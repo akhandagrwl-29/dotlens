@@ -81,6 +81,15 @@ test('links can not be used to open files outside the folder', async () => {
   assert.equal((await viewFile(root, 'skills/a/SKILL.md')).status, 403);
   assert.equal((await viewFile(root, 'skills/a/notes.md')).status, 403);
   assert.equal((await viewFile(root, 'skills/b/SKILL.md')).text, 'shared skill');
+  // A skill may be a link to a folder kept elsewhere in .claude, but that must not open private files.
+  await fs.mkdir(path.join(root, 'my-skills', 'c'), { recursive: true });
+  await fs.writeFile(path.join(root, 'my-skills', 'c', 'SKILL.md'), 'my skill');
+  await fs.writeFile(path.join(root, 'unknown.txt'), 'private');
+  await fs.symlink(path.join(root, 'my-skills', 'c'), path.join(root, 'skills', 'c'));
+  await fs.symlink(root, path.join(root, 'skills', 'all'));
+  await fs.symlink(path.join(root, 'unknown.txt'), path.join(root, 'my-skills', 'c', 'out.txt'));
+  assert.equal((await viewFile(root, 'skills/c/SKILL.md')).text, 'my skill');
+  for (const p of ['skills/c/out.txt', 'skills/all/unknown.txt', 'skills/all/.credentials.json']) assert.equal((await viewFile(root, p)).status, 403, p);
   await fs.rm(home, { recursive: true });
 });
 

@@ -48,11 +48,18 @@ const textOf = (content) =>
       ? content.filter((b) => b?.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n')
       : '';
 
+/**
+ * Was the call stopped before it started, by a permission rule, a hook, auto mode or a skill that only a person may start?
+ * That says nothing about the tool, so it is neither a use nor an error. Being declined by the person is counted separately.
+ */
+const neverRan = (kind, said) =>
+  (typeof kind === 'string' && !['user-rejected', 'cancelled'].includes(kind)) || /^(<tool_use_error>)?Skill \S+ cannot be used with Skill tool/.test(said);
+
 const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 
 /** Read one transcript and keep counts only. No message text leaves this function. */
 export async function readTranscript(file, { subagent = null } = {}) {
-  const out = { session: null, cwd: null, first: null, last: null, prompts: [], runs: [], messages: [], tools: {}, listed: [], bad: 0, sub: !!subagent };
+  const out = { session: null, cwd: null, first: null, last: null, prompts: [], runs: [], messages: [], tools: {}, listed: [], listing: null, bad: 0, sub: !!subagent };
   const byId = new Map();
   const listed = new Set();
   let open = []; // runs since the last message from the person
@@ -79,7 +86,10 @@ export async function readTranscript(file, { subagent = null } = {}) {
 
     if (o.type === 'attachment') {
       const names = o.attachment?.type === 'skill_listing' ? o.attachment.names : null;
-      if (Array.isArray(names)) for (const n of names) if (typeof n === 'string') listed.add(n.toLowerCase());
+      if (!Array.isArray(names)) return;
+      for (const n of names) if (typeof n === 'string') listed.add(n.toLowerCase());
+      // How long the list really was. Claude Code shortens it to fit, so adding up the skill files gives far too much.
+      if (!side && o.attachment.isInitial !== false && typeof o.attachment.content === 'string') out.listing = { ts, chars: o.attachment.content.length, skills: names.length };
       return;
     }
 
@@ -124,6 +134,10 @@ export async function readTranscript(file, { subagent = null } = {}) {
       const hit = byId.get(b.tool_use_id);
       if (!hit || !b.is_error) continue;
       const said = textOf(b.content);
+      if (neverRan(o.toolDenialKind, said)) {
+        if (hit.run) hit.run.blocked = true;
+        continue;
+      }
       const declined = /user (doesn't|does not) want to (proceed|take this action)|user rejected/i.test(said);
       if (!declined) hit.tool.errors++;
       if (hit.run) hit.run[declined ? 'declined' : 'failed'] = true;
@@ -163,6 +177,7 @@ export async function readTranscript(file, { subagent = null } = {}) {
     }
   });
   out.bad += tooLong;
+  out.runs = out.runs.filter((r) => !r.blocked);
   out.listed = [...listed];
   return out;
 }
@@ -259,11 +274,13 @@ export function combine(parsed) {
   const tools = {};
   const runs = [];
   let bad = 0;
+  let listing = null;
   const day = (ts) => (days[dayKey(ts)] ??= { prompts: 0, sessions: new Set(), out: 0 });
 
   // Oldest first, so that a repeated row is credited to the session it first appeared in.
   for (const f of [...parsed].sort((a, b) => (a.first ?? 0) - (b.first ?? 0))) {
     bad += f.bad;
+    if (f.listing && (!listing || (f.listing.ts ?? 0) >= (listing.ts ?? 0))) listing = f.listing;
     const sid = f.session ?? 'unknown';
     if (!f.sub && (f.prompts.length || f.messages.length)) {
       const s = sessions.get(sid) ?? { cwd: f.cwd, first: f.first, last: f.last, prompts: 0, listed: new Set() };
@@ -324,7 +341,7 @@ export function combine(parsed) {
     prompts: seen.prompt.size,
     days: Object.fromEntries(Object.entries(days).map(([k, d]) => [k, { prompts: d.prompts, sessions: d.sessions.size, out: d.out }])),
     tools: Object.fromEntries(Object.entries(tools).map(([k, t]) => [k, { calls: t.ids.size, errors: t.errors }])),
-    models, runs, attributed, bad,
+    models, runs, attributed, bad, listing,
     from: starts.length ? min(starts) : null,
     to: ends.length ? max(ends) : null,
   };

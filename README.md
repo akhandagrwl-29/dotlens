@@ -42,7 +42,9 @@ Claude Code leaves three records. They overlap, and each can miss some, so dotle
 2. **A counter** in `~/.claude.json` for skills and commands. It outlives the conversations.
 3. **Your prompt history** in `history.jsonl`, for commands you typed.
 
-A resumed session repeats old lines, so everything is counted once by its id.
+A resumed session repeats old lines, so everything is counted once by its id. A call that was blocked before it started, by a permission rule, a hook or auto mode, is not counted as a use or as an error.
+
+A plugin that you have from two places, such as a marketplace and claude.ai, has its skills listed once.
 
 ## How usefulness is estimated
 
