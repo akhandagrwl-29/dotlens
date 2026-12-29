@@ -51,6 +51,8 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
 .actions { display: flex; gap: 8px; }
 .actions button, .btn { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
 .actions button:hover, .btn:hover { border-color: var(--axis); }
+.gh { display: grid; place-items: center; width: 36px; border-radius: 8px; color: var(--soft); }
+.gh:hover { color: var(--ink); background: var(--sunk); }
 .actions button:disabled { opacity: .5; cursor: default; }
 
 main { max-width: 1180px; margin: 0 auto; padding: 36px 28px 80px; }

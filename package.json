@@ -1,6 +1,6 @@
 {
   "name": "claude-dotlens",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See what is in your .claude folder: what each file does, how often each skill, agent and command is used, and an open estimate of how useful it is. Runs only on your own machine.",
   "type": "module",
   "bin": { "dotlens": "bin/dotlens.js" },
