@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotlens: see what is in your .claude folder</title>
+<meta name="description" content="A local app for people who use Claude Code. It explains the files in your .claude folder and counts how often each skill, command and subagent is used. Nothing leaves your machine.">
+<meta name="theme-color" content="#0e2747">
+<link rel="canonical" href="https://akhandagrwl-29.github.io/dotlens/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://akhandagrwl-29.github.io/dotlens/">
+<meta property="og:title" content="dotlens: see what is in your .claude folder">
+<meta property="og:description" content="What each file does, which skills you use, and an open estimate of how useful they are. Runs only on your machine.">
+<meta property="og:image" content="https://akhandagrwl-29.github.io/dotlens/img/share.png">
+<meta property="og:image:alt" content="The top of the dotlens page: a grid of how often each skill was used in the last 30 days">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="top" aria-label="Main">
+      <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>dotlens</a>
+      <a class="wide" href="#folder">The folder</a>
+      <a class="wide" href="#useful">Usefulness</a>
+      <a class="wide" href="#private">Privacy</a>
+      <a href="demo/">Live demo</a>
+      <a href="https://github.com/akhandagrwl-29/dotlens">GitHub</a>
+      <button type="button" id="theme" aria-label="Switch between light and dark" hidden>Theme</button>
+    </nav>
+
+    <h1>See what is in your <code>.claude</code> folder, and how much of it you use.</h1>
+    <div class="intro">
+      <p>dotlens is a small app for people who use Claude Code. It explains the files in the folder and counts how often each skill, command and subagent runs. It opens in your browser and stays on your machine.</p>
+      <div class="start">
+        <div class="cmd"><code>npx claude-dotlens</code><button type="button" data-copy="npx claude-dotlens">Copy</button></div>
+        <p>Free and open source. You need Node.js 18.17 or newer. <a href="demo/">Try the live demo first</a></p>
+      </div>
+    </div>
+
+    <figure class="punch">
+      <figcaption>What ran on each of the last 30 days, with sample data</figcaption>
+      <ol>
+        <li><span class="nm">commit-message <small>skill</small></span><span class="cells" role="img" aria-label="Used on 13 of the last 30 days"><i></i><i></i><i class="l2"></i><i class="l2"></i><i></i><i></i><i></i><i class="l2"></i><i class="l2"></i><i class="l3"></i><i class="l2"></i><i class="l3"></i><i></i><i></i><i class="l2"></i><i class="l2"></i><i></i><i class="l3"></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i class="l2"></i></span><b>86</b></li>
+        <li><span class="nm">github <small>MCP server</small></span><span class="cells" role="img" aria-label="Used on 10 of the last 30 days"><i class="l3"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l4"></i><i class="l4"></i><i class="l4"></i><i></i><i></i><i></i><i></i><i class="l3"></i><i class="l4"></i><i></i><i></i><i class="l4"></i><i></i><i></i><i></i><i></i><i class="l3"></i><i></i><i class="l4"></i><i></i><i></i><i></i><i class="l3"></i></span><b>77</b></li>
+        <li><span class="nm">test-runner <small>subagent</small></span><span class="cells" role="img" aria-label="Used on 13 of the last 30 days"><i></i><i></i><i class="l3"></i><i></i><i class="l3"></i><i></i><i></i><i class="l2"></i><i class="l2"></i><i class="l3"></i><i></i><i class="l2"></i><i></i><i></i><i class="l2"></i><i class="l2"></i><i></i><i class="l2"></i><i></i><i></i><i></i><i class="l2"></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i class="l2"></i><i class="l2"></i></span><b>25</b></li>
+        <li><span class="nm">code-explorer <small>subagent</small></span><span class="cells" role="img" aria-label="Used on 11 of the last 30 days"><i class="l2"></i><i></i><i class="l3"></i><i></i><i class="l2"></i><i></i><i></i><i></i><i class="l2"></i><i class="l2"></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i class="l3"></i><i></i><i class="l2"></i><i></i><i></i><i class="l3"></i><i class="l2"></i></span><b>19</b></li>
+        <li><span class="nm">standup <small>command</small></span><span class="cells" role="img" aria-label="Used on 10 of the last 30 days"><i></i><i></i><i></i><i class="l2"></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l3"></i><i></i><i></i><i class="l2"></i><i class="l3"></i><i></i><i class="l3"></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i class="l3"></i><i class="l3"></i></span><b>19</b></li>
+        <li><span class="nm">review-pull-request <small>skill</small></span><span class="cells" role="img" aria-label="Used on 8 of the last 30 days"><i class="l2"></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i class="l2"></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i></i><i class="l2"></i></span><b>17</b></li>
+        <li><span class="nm">log-triage <small>skill</small></span><span class="cells" role="img" aria-label="Used on 5 of the last 30 days"><i></i><i></i><i class="l3"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i><i class="l3"></i></span><b>8</b></li>
+        <li class="idle"><span class="nm">slide-outline <small>skill</small></span><span class="cells" role="img" aria-label="Used on 0 of the last 30 days"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>0</b></li>
+        <li class="idle"><span class="nm">regex-builder <small>skill</small></span><span class="cells" role="img" aria-label="Used on 0 of the last 30 days"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>0</b></li>
+      </ol>
+      <p class="under"><span></span><span class="ends"><span>30 days ago</span><span>Today</span></span><span>All uses</span></p>
+    </figure>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="wrap" id="folder">
+    <div class="head">
+      <h2>You wrote some of it. Claude Code wrote the rest.</h2>
+      <p>The folder holds your settings and skills next to months of records. dotlens names each file, says who writes it, and tells you what you would lose without it. These are ten of the most common.</p>
+    </div>
+    <table class="files">
+      <thead><tr><th scope="col">In the folder</th><th scope="col">Written by</th><th scope="col">What it holds</th><th scope="col">If you delete it</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>CLAUDE.md</code></th><td class="by"><span class="who you">You</span></td><td>Your instructions for every project. Claude reads them at the start of each session.</td><td><span class="lbl">If you delete it: </span>You lose your global instructions.</td></tr>
+        <tr><th scope="row"><code>settings.json</code></th><td class="by"><span class="who both">You and Claude Code</span></td><td>Permissions, hooks, your default model, environment variables and plugins.</td><td><span class="lbl">If you delete it: </span>You lose your preferences. Keep it.</td></tr>
+        <tr><th scope="row"><code>skills/</code></th><td class="by"><span class="who you">You</span></td><td>Reusable know-how. Claude sees every description, and loads the rest when a skill is used.</td><td><span class="lbl">If you delete it: </span>You lose your skills.</td></tr>
+        <tr><th scope="row"><code>agents/</code></th><td class="by"><span class="who you">You</span></td><td>Helpers with their own instructions and tools. Each reports back to the main session.</td><td><span class="lbl">If you delete it: </span>You lose your subagents.</td></tr>
+        <tr><th scope="row"><code>plugins/</code></th><td class="by"><span class="who claude">Claude Code</span></td><td>Installed plugins and the marketplaces they came from.</td><td><span class="lbl">If you delete it: </span>You lose your plugins. Use /plugin instead.</td></tr>
+        <tr><th scope="row"><code>projects/</code></th><td class="by"><span class="who claude">Claude Code</span></td><td>The full record of every session, and the notes Claude keeps on each project.</td><td><span class="lbl">If you delete it: </span>You can no longer resume past sessions.</td></tr>
+        <tr><th scope="row"><code>history.jsonl</code></th><td class="by"><span class="who claude">Claude Code</span></td><td>Every prompt you typed, for the up arrow and search.</td><td><span class="lbl">If you delete it: </span>You lose prompt recall.</td></tr>
+        <tr><th scope="row"><code>file-history/</code></th><td class="by"><span class="who claude">Claude Code</span></td><td>Copies of files from before Claude changed them.</td><td><span class="lbl">If you delete it: </span>You can no longer rewind past sessions.</td></tr>
+        <tr><th scope="row"><code>shell-snapshots/</code></th><td class="by"><span class="who claude">Claude Code</span></td><td>Your shell aliases and functions, saved so commands run as you expect.</td><td><span class="lbl">If you delete it: </span>Nothing you would notice.</td></tr>
+        <tr><th scope="row"><code>todos/</code></th><td class="by"><span class="who claude">Claude Code</span></td><td>Left over from older versions. Nothing writes here now.</td><td><span class="lbl">If you delete it: </span>Nothing. Safe to delete.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="wrap" id="inside">
+    <div class="head">
+      <h2>What you see when it opens</h2>
+      <p>These pictures show sample data. <a href="demo/">Click through the same screens in the live demo</a>.</p>
+    </div>
+    <div class="shots">
+      <figure class="lead">
+        <a href="demo/"><picture><source media="(prefers-color-scheme: dark)" srcset="img/tools-dark.webp"><img src="img/tools-light.webp" width="1264" height="790" alt="The Tools screen: a table of skills, commands, subagents and MCP servers with uses, last use, a small chart and a usefulness estimate"></picture></a>
+        <figcaption><h3>Tools</h3><p>Every skill, command, subagent and MCP server, with its uses, when it last ran, and its estimate. Filter to the ones with no recorded use.</p></figcaption>
+      </figure>
+      <figure>
+        <a href="demo/"><picture><source media="(prefers-color-scheme: dark)" srcset="img/sessions-dark.webp"><img src="img/sessions-light.webp" width="1264" height="790" loading="lazy" alt="The Sessions screen: a search box above a list of past conversations"></picture></a>
+        <figcaption><h3>Sessions</h3><p>Search every conversation still in the folder by what was said, title, branch or project. Then resume it in Terminal on a Mac, or copy the command.</p></figcaption>
+      </figure>
+      <figure>
+        <a href="demo/"><picture><source media="(prefers-color-scheme: dark)" srcset="img/folder-dark.webp"><img src="img/folder-light.webp" width="1264" height="790" loading="lazy" alt="The Folder screen: files with their sizes on the left and an explanation of the selected one on the right"></picture></a>
+        <figcaption><h3>Folder</h3><p>Browse the real files with their sizes. Pick one to read what it is for and whether it can hold private text.</p></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap" id="useful">
+    <div class="calc">
+      <div class="why">
+        <h2>Is a skill useful? Here is the whole formula.</h2>
+        <p>Claude Code does not record whether a skill helped you. So dotlens estimates it from what is recorded, and shows the working next to every number. Move the sliders to try it.</p>
+        <p>A clean run had no error, was not stopped or declined by you, and your next message did not read like a correction. With fewer than 3 recorded runs, there is no number.</p>
+        <p>It has blind spots. A skill you need twice a year sits near 50, even if it saves you a day each time. The correction check only knows English. Use the number to decide what to look at, not what to delete.</p>
+      </div>
+      <form class="panel" id="calc">
+        <div class="presets" role="group" aria-label="Examples">
+          <button type="button" data-set="8,2,7,0">Runs often, fails often</button>
+          <button type="button" data-set="25,23,16,0">Daily and reliable</button>
+          <button type="button" data-set="4,4,0,90">Rare but clean</button>
+        </div>
+        <label for="runs">Recorded runs <output id="o-runs">8</output></label>
+        <input id="runs" type="range" min="0" max="40" value="8">
+        <label for="clean">Clean runs <output id="o-clean">2</output></label>
+        <input id="clean" type="range" min="0" max="40" value="2">
+        <label for="month">Runs in the last 30 days <output id="o-month">7</output></label>
+        <input id="month" type="range" min="0" max="40" value="7">
+        <label for="days">Days since the last run <output id="o-days">0</output></label>
+        <input id="days" type="range" min="0" max="90" value="0">
+        <div class="result" role="status"><b id="score">23</b><span><strong id="level">Low</strong><span id="working">25% clean runs × 90% activity</span></span></div>
+      </form>
+    </div>
+  </section>
+
+  <section class="wrap" id="private">
+    <div class="head">
+      <h2>Your folder can hold passwords. dotlens is built for that.</h2>
+      <p>Conversations are stored as plain text, including anything Claude read or printed.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>It never goes online</dt><dd>No analytics, no account, no dependencies. The page loads nothing from outside.</dd></div>
+      <div><dt>Only your machine can open it</dt><dd>The server listens on 127.0.0.1, and the address holds a random key that changes at every start.</dd></div>
+      <div><dt>It only reads</dt><dd>dotlens never writes to the folder. If you resume a session, Claude Code adds to that conversation as usual.</dd></div>
+      <div><dt>It hides likely secrets</dt><dd>Your login file is never opened, and values that look like keys are hidden. That check can miss some, so look before you share a screenshot.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap" id="start">
+    <div class="head">
+      <h2>Run it now</h2>
+      <p>One command reads the folder and opens the page. Press Ctrl+C in the terminal to stop it.</p>
+    </div>
+    <div class="runs">
+      <div><h3>Your own folder</h3><div class="cmd"><code>npx claude-dotlens</code><button type="button" data-copy="npx claude-dotlens">Copy</button></div></div>
+      <div><h3>Sample data</h3><div class="cmd"><code>npx claude-dotlens --demo</code><button type="button" data-copy="npx claude-dotlens --demo">Copy</button></div></div>
+      <div><h3>Another folder, such as a project’s</h3><div class="cmd"><code>npx claude-dotlens --dir ./.claude</code><button type="button" data-copy="npx claude-dotlens --dir ./.claude">Copy</button></div></div>
+    </div>
+    <h3>Good to know</h3>
+    <ul class="limits">
+      <li>It is made for macOS. Linux and Windows should work, but have had less testing. Safari has not been checked yet.</li>
+      <li>Claude Code normally deletes conversations after 30 days, so older use may be missing.</li>
+      <li>Cloud sessions and work on other computers are not in this folder.</li>
+      <li>The conversation format is internal to Claude Code and can change. dotlens was written against version 2.1.358, skips what it does not understand, and tells you how much it skipped.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p><a href="https://github.com/akhandagrwl-29/dotlens">Source on GitHub</a> <a href="https://www.npmjs.com/package/claude-dotlens">Package on npm</a> <a href="https://github.com/akhandagrwl-29/dotlens/issues">Report a problem</a></p>
+  <p>MIT licence. dotlens is an independent project. It is not made or endorsed by Anthropic. Claude is a trademark of Anthropic.</p>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
