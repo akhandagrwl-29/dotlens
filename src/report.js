@@ -3,6 +3,7 @@ import { scanFolder, publicNode } from './folder.js';
 import { readInventory } from './inventory.js';
 import { readUsage } from './usage.js';
 import { estimate, isClean, WEIGHTS, MIN_RUNS } from './score.js';
+import { makeSessions } from './sessions.js';
 import { dayKey } from './util.js';
 
 const DAY = 86400000;
@@ -104,7 +105,7 @@ function insights({ items, usage, inventory, folder, now }) {
   return out;
 }
 
-/** Read everything and build what the page shows. Contains counts, names and descriptions, never message text. */
+/** Read everything and build what the page shows. The report has counts, names and descriptions, never message text. That is only in `sessions`, for the search. */
 export async function buildReport({ root, stateFile, cache, onProgress, demo = false, now = Date.now() }) {
   const [{ tree, problems }, inventory, usage] = await Promise.all([
     scanFolder(root),
@@ -234,5 +235,5 @@ export async function buildReport({ root, stateFile, cache, onProgress, demo = f
     method: { weights: WEIGHTS, minRuns: MIN_RUNS },
   };
   report.insights = insights({ items, usage, inventory, folder: tree, now });
-  return { report, tree };
+  return { report, tree, sessions: makeSessions(usage.talks) };
 }

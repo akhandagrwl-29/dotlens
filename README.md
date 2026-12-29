@@ -20,6 +20,7 @@ You need [Node.js](https://nodejs.org) 18.17 or newer, and git. It is made for m
 
 - **Overview**: sessions, messages per day, your most used tools, what takes up space, and things worth a look, such as skills with no recorded use.
 - **Tools**: every skill, command, subagent and MCP server, with its uses, when it was last used, and a usefulness estimate you can open to see how it was made. Plugins and hooks are listed too.
+- **Sessions**: every conversation still in the folder. Search by what was said, title, branch, folder or ID. Resume one in a new Terminal window (macOS), or copy the command or the session ID.
 - **Folder**: every file and folder, with what it is for, who writes it, how big it is and what happens if you delete it.
 - **How it works**: the rules behind the numbers, inside the app.
 
@@ -69,8 +70,9 @@ A `.claude` folder can hold your conversations, file contents and passwords as p
 - The address holds a random key that changes at every start. Without it, other users of your machine and web pages you visit get nothing.
 - dotlens never goes online. It has no analytics and no dependencies, and the page loads nothing from outside.
 - It only reads. It never writes to the folder.
-- It goes through your conversations to count things, and never shows or stores their text.
-- It never opens your login file, and it does not open history, conversations, memory notes, backups or files it doesn't know.
+- The Sessions tab searches what you and Claude wrote and shows short pieces of it, with likely passwords and keys hidden. That text stays in memory while dotlens runs and is never saved. Tool output is not searched, and every other tab shows counts only.
+- **Resume in Terminal** starts `claude --resume` in the folder the session started in. From then on Claude Code writes to that conversation, as it always does.
+- It never opens your login file, and the Folder tab does not open history, conversations, memory notes, backups or files it doesn't know.
 - When it shows a settings or skill file, it hides every `env` and `headers` value and anything that looks like a key or password. **That check can miss some.** Names of projects, skills and files are shown as they are. Look before you share a screenshot.
 
 ## Limits

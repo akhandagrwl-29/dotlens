@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { dayKey, mapLimit } from './util.js';
+import { dayKey, mapLimit, maskSecrets } from './util.js';
 
 const MAX_LINE = 64 * 1024 * 1024;
 const has = (buf, s) => buf.includes(s);
@@ -57,9 +57,12 @@ const neverRan = (kind, said) =>
 
 const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 
-/** Read one transcript and keep counts only. No message text leaves this function. */
+/**
+ * Read one transcript. Everything but `title` and `talk` is counts and names. Those two hold text for the session
+ * search: what was typed and answered, with likely secrets hidden, and never tool output. They stay out of the report.
+ */
 export async function readTranscript(file, { subagent = null } = {}) {
-  const out = { session: null, cwd: null, first: null, last: null, prompts: [], runs: [], messages: [], tools: {}, listed: [], listing: null, bad: 0, sub: !!subagent };
+  const out = { session: null, cwd: null, first: null, last: null, prompts: [], runs: [], messages: [], tools: {}, listed: [], listing: null, bad: 0, title: null, talk: [], lastCwd: null, branch: null, prs: [], sub: !!subagent };
   const byId = new Map();
   const listed = new Set();
   let open = []; // runs since the last message from the person
@@ -74,14 +77,32 @@ export async function readTranscript(file, { subagent = null } = {}) {
     return run;
   };
 
+  let named = false;
+  const say = (who, text) => { if (!subagent) out.talk.push({ who, text: maskSecrets(text.slice(0, 20000)) }); };
+
   const onRow = (o) => {
+    if (o.type === 'custom-title' || o.type === 'ai-title') {
+      const t = o.customTitle ?? o.aiTitle;
+      if (typeof t === 'string' && t && (o.type === 'custom-title' || !named)) out.title = maskSecrets(t.slice(0, 300));
+      if (o.type === 'custom-title') named = !!t;
+      return;
+    }
+    if (o.type === 'pr-link') {
+      const url = String(o.prUrl ?? '');
+      if (/^https:\/\/[^\s"'<>]+$/.test(url) && !out.prs.includes(url)) out.prs.push(url);
+      return;
+    }
     const ts = Date.parse(o.timestamp) || null;
     if (ts) {
       out.first = out.first === null ? ts : Math.min(out.first, ts);
       out.last = out.last === null ? ts : Math.max(out.last, ts);
     }
     if (typeof o.sessionId === 'string') out.session ??= o.sessionId;
-    if (typeof o.cwd === 'string') out.cwd ??= o.cwd;
+    if (typeof o.cwd === 'string') {
+      out.cwd ??= o.cwd;
+      out.lastCwd = o.cwd;
+    }
+    if (typeof o.gitBranch === 'string' && o.gitBranch && o.gitBranch !== 'HEAD') out.branch = o.gitBranch;
     const side = !!subagent || !!o.isSidechain;
 
     if (o.type === 'attachment') {
@@ -104,6 +125,8 @@ export async function readTranscript(file, { subagent = null } = {}) {
           agent: typeof o.attributionAgent === 'string' ? o.attributionAgent.toLowerCase() : subagent,
         });
       }
+      const answer = side ? '' : textOf(content).trim();
+      if (answer) say('claude', answer);
       for (const b of Array.isArray(content) ? content : []) {
         if (b?.type !== 'tool_use' || typeof b.name !== 'string' || byId.has(b.id)) continue;
         const t = (out.tools[b.name] ??= { ids: [], errors: 0 });
@@ -151,16 +174,18 @@ export async function readTranscript(file, { subagent = null } = {}) {
       endTurn();
       addRun({ kind: 'slash', name: cmd[1].toLowerCase(), id: o.uuid, ts, by: 'you' });
       out.prompts.push({ id: o.uuid, ts });
+      say('you', `/${cmd[1]} ${/<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1] ?? ''}`.trim());
       return;
     }
     if (/^<(local-command|task-notification|system-reminder|bash-|user-memory)/.test(text)) return;
     out.prompts.push({ id: o.uuid, ts });
+    say('you', text);
     endTurn(soundsLikeCorrection(text) ? 'corrected' : null);
   };
 
   const tooLong = await eachLine(file, (line) => {
     // Cheap check first: most of a transcript's bytes are rows this app has no use for.
-    if (!has(line, '"type":"assistant"') && !has(line, '"type":"user"') && !has(line, '"skill_listing"')) return;
+    if (!has(line, '"type":"assistant"') && !has(line, '"type":"user"') && !has(line, '"skill_listing"') && !has(line, '"type":"ai-title"') && !has(line, '"type":"custom-title"') && !has(line, '"type":"pr-link"')) return;
     if (line.subarray(0, 24).toString('latin1').startsWith('{"type":"api-request')) return;
     let row;
     try {
@@ -263,7 +288,8 @@ export async function readUsage(root, { cache = new Map(), onProgress = () => {}
     onProgress(++done, files.length);
     return result;
   });
-  return { ...combine(parsed.filter(Boolean)), history: await readHistory(root), files: files.length, unreadable };
+  const talks = files.map((f, i) => (parsed[i] && !f.sub ? { ...parsed[i], id: path.basename(f.abs, '.jsonl') } : null)).filter(Boolean);
+  return { ...combine(parsed.filter(Boolean)), talks, history: await readHistory(root), files: files.length, unreadable };
 }
 
 /** Merge per-file counts. Resumed and forked sessions repeat rows, so everything is counted once by its id. */

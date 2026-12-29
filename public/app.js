@@ -322,6 +322,73 @@ function toolPage(id) {
     i.file ? card('The file', null, el('p', { cls: 'soft small' }, el('a', { cls: 'mono', href: `#/folder/${encodeURI(i.file)}` }, i.file), '. Values that look like passwords or keys are hidden.'), fileBox) : null);
 }
 
+// ---------- sessions
+
+const find = { q: '', project: '', limit: 50 };
+
+function marked(text, words) {
+  if (!words.length) return text;
+  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return text.split(re).map((t, i) => (i % 2 ? el('mark', {}, t) : t));
+}
+
+async function copy(button, text) {
+  const before = button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'Copied';
+  } catch {
+    prompt('Copy this:', text);
+  }
+  setTimeout(() => { button.textContent = before; }, 1500);
+}
+
+function sessionRow(s, words, canOpen) {
+  const note = el('p', { cls: 'small soft', role: 'status' });
+  const button = (label, onclick, off = false) => el('button', { type: 'button', cls: 'btn', disabled: off, onclick }, label);
+  const resume = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    const r = await api(`/api/resume?id=${encodeURIComponent(s.id)}`, 'POST').catch(() => ({ error: 'dotlens has stopped. Start it again in the terminal.' }));
+    note.textContent = r.error ?? 'Opened in a new Terminal window.';
+    setTimeout(() => { b.disabled = false; }, 2000);
+  };
+  const why = s.open ? 'Open in Claude Code now, so it is not opened twice.' : !s.there ? 'The folder it started in is gone. Claude Code can only resume a session from there.' : '';
+  note.textContent = why;
+  return el('li', {},
+    el('div', { cls: 'names' }, el('b', {}, marked(s.title, words)), s.open && el('span', { cls: 'tag' }, 'Open now'), s.worktree && el('span', { cls: 'tag' }, 'Worktree'), !s.there && el('span', { cls: 'tag' }, 'Folder gone')),
+    el('p', { cls: 'soft small' }, `${ago(s.last)}, ${many(s.prompts, 'message')}`, s.branch ? [', branch ', el('span', { cls: 'mono' }, marked(s.branch, words))] : '', ...s.prs.slice(-3).map((u) => [', ', el('a', { href: u, target: '_blank', rel: 'noreferrer' }, u.split('/').slice(-3).join(' ').replace(/ (pull|merge_requests) /, ' #'))])),
+    el('p', { cls: 'soft small mono where' }, marked(s.cwd, words), s.movedTo ? `, later in ${s.movedTo}` : ''),
+    s.parts.length ? el('ul', { cls: 'hits' }, s.parts.map((p) => el('li', {}, el('span', { cls: 'soft' }, p.who === 'you' ? 'You: ' : 'Claude: '), marked(p.text, words))), s.matches > s.parts.length ? el('li', { cls: 'soft' }, `and ${many(s.matches - s.parts.length, 'more message')}`) : null) : null,
+    el('div', { cls: 'acts' }, canOpen && button('Resume in Terminal', resume, s.open || !s.there), button('Copy resume command', (e) => copy(e.currentTarget, s.command), !s.there), button('Copy session ID', (e) => copy(e.currentTarget, s.id))),
+    note);
+}
+
+async function sessionsPage() {
+  const list = el('ul', { cls: 'sessions' });
+  const count = el('p', { cls: 'soft small', role: 'status' });
+  const more = el('button', { type: 'button', cls: 'btn', onclick: () => { find.limit += 50; draw(); } }, 'Show more');
+  const project = el('select', { 'aria-label': 'Project', onchange: (e) => { find.project = e.target.value; find.limit = 50; draw(); } });
+  let turn = 0;
+  const draw = async () => {
+    const mine = ++turn;
+    const r = await api(`/api/sessions?${new URLSearchParams(find)}`).catch(() => ({ error: 'dotlens has stopped. Start it again in the terminal, then open the new address.' }));
+    if (mine !== turn) return;
+    if (r.error) { count.textContent = r.error; list.replaceChildren(); more.hidden = true; return; }
+    if (!project.children.length) project.append(el('option', { value: '' }, 'All projects'), ...r.projects.map((p) => el('option', { value: p.path, title: p.path, selected: p.path === find.project }, `${p.name} (${p.count})`)));
+    count.textContent = find.q.trim() || find.project ? `${n0(r.total)} of ${many(r.all, 'session')}` : many(r.all, 'session');
+    list.replaceChildren(...(r.sessions.length ? r.sessions.map((s) => sessionRow(s, r.words, r.canOpen)) : [el('li', { cls: 'empty' }, r.all ? 'Nothing matches.' : 'There are no sessions here.')]));
+    more.hidden = r.total <= r.sessions.length;
+  };
+  let wait;
+  const input = el('input', { type: 'search', placeholder: 'Search what was said, titles, branches, folders or IDs', 'aria-label': 'Search sessions', value: find.q, oninput: (e) => { find.q = e.target.value; find.limit = 50; clearTimeout(wait); wait = setTimeout(draw, 150); } });
+  await draw();
+  return el('div', { cls: 'stack' },
+    el('div', { cls: 'head' }, el('h1', {}, 'Sessions'), el('p', {}, 'Every conversation still in this folder, newest first. All your words must appear. Put a phrase in "quotes" to keep it together. Command output and file contents are not searched.')),
+    el('div', {}, el('div', { cls: 'filters' }, input, project), count),
+    el('section', { cls: 'card' }, list, more));
+}
+
 // ---------- folder
 
 const icon = (dir) => el('svg', { viewBox: '0 0 18 18', cls: 'ic', 'aria-hidden': 'true' }, el('path', { d: dir ? 'M2 5.2c0-.9.6-1.5 1.5-1.5h3.2l1.6 1.8h6.2c.9 0 1.5.6 1.5 1.5v5.8c0 .9-.6 1.5-1.5 1.5h-11c-.9 0-1.5-.6-1.5-1.5z' : 'M4.5 2h6l3 3v11h-9zM10.5 2v3h3' }));
@@ -360,7 +427,7 @@ async function folder(rel) {
           selected.link ? row('Points to', el('span', { cls: 'mono' }, selected.link)) : null,
           row('If you delete it', about.keep)),
         fileBox,
-        !selected.dir && about.holds ? el('p', { cls: 'callout' }, about.holds === 'secret' ? 'This app never opens this file.' : 'This app counts what is in this file, but does not show its text.') : null)));
+        !selected.dir && about.holds ? el('p', { cls: 'callout' }, about.holds === 'secret' ? 'This app never opens this file.' : 'This app does not show this file here. What was said in conversations can be searched in the Sessions tab.') : null)));
 }
 
 // ---------- how it works
@@ -392,7 +459,8 @@ function method() {
     el('ul', {},
       li('The app listens only on this machine, and the address needs a key that changes at every start.'),
       li('It never goes online and never changes anything in the folder.'),
-      li('It counts what is in your conversations and never shows their text. It never opens your login file.'),
+      li('The Sessions tab searches what you and Claude wrote and shows short pieces of it, so look before you share your screen. The text stays in this machine\'s memory while dotlens runs and is not saved. Every other tab shows counts only. It never opens your login file.'),
+      li('Resume in Terminal starts Claude Code, which then adds to that conversation as usual. dotlens itself does not.'),
       li('When it shows a settings or skill file, it hides values that look like passwords or keys. That check can miss some, so look before you share a screenshot.')),
     el('h2', {}, 'Where the descriptions come from'),
     el('p', {}, 'The explanation of each file follows the ', el('a', { href: 'https://code.claude.com/docs/en/claude-directory', target: '_blank', rel: 'noreferrer' }, 'Claude Code documentation'), ' as of December 2026. dotlens is an independent project and is not made by Anthropic.'));
@@ -406,7 +474,7 @@ async function route() {
   const mine = ++routes;
   const [pathPart, query = ''] = (fixed ? where : location.hash).replace(/^#\/?/, '').split('?');
   const [tab, ...rest] = pathPart.split('/');
-  const name = ['tools', 'folder', 'method'].includes(tab) ? tab : 'home';
+  const name = ['tools', 'sessions', 'folder', 'method'].includes(tab) ? tab : 'home';
   let arg = rest.join('/');
   try { arg = decodeURIComponent(arg); } catch { /* keep it as it is */ }
   for (const a of document.querySelectorAll('[data-tab]')) {
@@ -415,7 +483,7 @@ async function route() {
   }
   let page;
   try {
-    page = name === 'home' ? home() : name === 'method' ? method() : name === 'folder' ? await folder(arg) : arg ? toolPage(arg) : tools(new URLSearchParams(query));
+    page = name === 'home' ? home() : name === 'method' ? method() : name === 'folder' ? await folder(arg) : name === 'sessions' ? await sessionsPage() : arg ? toolPage(arg) : tools(new URLSearchParams(query));
   } catch (e) {
     return message(e.locked ? 'This page needs its key' : 'dotlens has stopped', e.locked ? 'Open the full address that dotlens printed in the terminal.' : 'Start it again in the terminal, then open the new address.');
   }

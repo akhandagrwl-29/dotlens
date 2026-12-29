@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { buildReport } from './report.js';
 import { findNode, publicNode } from './folder.js';
+import { searchSessions, resumeSession } from './sessions.js';
 import { describe } from './catalog.js';
 import { isInside, maskSecrets, readText, redactJson } from './util.js';
 
@@ -70,7 +71,7 @@ export async function viewFile(root, rel) {
  * - Data needs a random key made at each start, so other users and sites can't read it.
  * - Never writes to the folder and never calls the internet.
  */
-export async function startServer({ root, stateFile, port, demo = false, tries = 20 }) {
+export async function startServer({ root, stateFile, port, demo = false, tries = 20, open }) {
   const key = crypto.randomBytes(24).toString('base64url');
   const cache = new Map();
   let state = { status: 'reading', done: 0, total: 0 };
@@ -119,7 +120,17 @@ export async function startServer({ root, stateFile, port, demo = false, tries =
         refresh();
         return send(202, { ok: true });
       }
+      if (url.pathname === '/api/resume') {
+        if (req.method !== 'POST') return send(405, { error: 'Not allowed.' });
+        if (demo) return send(403, { error: 'These are made-up sessions, so there is nothing to resume.' });
+        const { status, ...body } = await resumeSession(current?.sessions ?? [], url.searchParams.get('id'), { root, open });
+        return send(status, body);
+      }
       if (req.method !== 'GET') return send(405, { error: 'Not allowed.' });
+      if (url.pathname === '/api/sessions') {
+        if (!current) return send(503, { error: 'Still reading the folder.' });
+        return send(200, await searchSessions(current.sessions, { root, q: url.searchParams.get('q'), project: url.searchParams.get('project'), limit: url.searchParams.get('limit') }));
+      }
       if (url.pathname === '/api/report') return send(200, state.status === 'ready' ? { ...state, report: current.report } : state);
       if (url.pathname === '/api/folder') {
         const node = current && findNode(current.tree, url.searchParams.get('path') ?? '');
