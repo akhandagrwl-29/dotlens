@@ -3,7 +3,7 @@
 See what is in your `.claude` folder: what each file does, how often each skill, command and subagent is used, and an open estimate of how useful it is.
 
 ```sh
-npx github:akhandagrwl-29/dotlens
+npx claude-dotlens
 ```
 
 It opens a page on your own machine. Nothing is installed for good, nothing is uploaded, and nothing in the folder is changed.
@@ -11,10 +11,10 @@ It opens a page on your own machine. Nothing is installed for good, nothing is u
 Just want to look around? This shows made-up sample data instead of your folder:
 
 ```sh
-npx github:akhandagrwl-29/dotlens --demo
+npx claude-dotlens --demo
 ```
 
-You need [Node.js](https://nodejs.org) 18.17 or newer, and git. It is made for macOS. Linux and Windows should work too, but have had less testing.
+You need [Node.js](https://nodejs.org) 18.17 or newer. It is made for macOS. Linux and Windows should work too, but have had less testing.
 
 ## What you see
 
