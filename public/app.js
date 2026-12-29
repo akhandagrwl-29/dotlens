@@ -117,8 +117,24 @@ function waiting({ done = 0, total = 0 }) {
 
 // ---------- overview
 
+/** Redrawn at the width it really has, so that the labels stay readable on a phone. */
 function activityChart(days) {
-  const W = 1080, H = 210, L = 34, B = 24, T = 8;
+  const box = el('div', { cls: 'chart' }, activitySvg(days, 1080));
+  let last = 0;
+  if (globalThis.ResizeObserver) {
+    new ResizeObserver(() => {
+      const width = Math.round(box.clientWidth);
+      if (!width || width === last) return;
+      last = width;
+      box.replaceChildren(activitySvg(days, width));
+    }).observe(box);
+  }
+  return box;
+}
+
+function activitySvg(days, W) {
+  const H = 210, L = 34, B = 24, T = 8;
+  const every = W < 520 ? 30 : 15;
   const top = days.reduce((m, d) => Math.max(m, d.prompts), 0);
   const raw = Math.max(1, top / 4);
   const mag = 10 ** Math.floor(Math.log10(raw));
@@ -126,7 +142,7 @@ function activityChart(days) {
   const max = step * Math.max(1, Math.ceil(top / step));
   const y = (v) => T + (H - T - B) * (1 - v / max);
   const slot = (W - L) / days.length;
-  const w = Math.min(24, slot - 2);
+  const w = Math.max(1, Math.min(24, slot - (slot > 5 ? 2 : 1)));
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Messages you sent per day over ${days.length} days` });
   for (let v = 0; v <= max; v += step) {
     svg.append(el('line', { x1: L, x2: W, y1: y(v), y2: y(v), cls: v ? 'grid-line' : 'axis' }), el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, n0(v)));
@@ -139,9 +155,9 @@ function activityChart(days) {
       el('rect', { x: L + i * slot, y: T, width: slot, height: H - T - B, cls: 'hit', tabindex: d.prompts ? 0 : null, 'aria-label': d.prompts ? `${dayName(d.day)}: ${many(d.prompts, 'message')}` : null, ...tipOn(many(d.prompts, 'message'), `${dayName(d.day)}, ${many(d.sessions, 'session')}`) }),
       el('path', { cls: 'bar', 'pointer-events': 'none', d: h > 0 ? `M${x} ${y(0)}V${y(0) - h + r}Q${x} ${y(0) - h} ${x + r} ${y(0) - h}H${x + w - r}Q${x + w} ${y(0) - h} ${x + w} ${y(0) - h + r}V${y(0)}Z` : '' }),
     );
-    if (i % 15 === 7) svg.append(el('text', { x: x + w / 2, y: H - 4, 'text-anchor': 'middle' }, new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(new Date(`${d.day}T12:00:00`))));
+    if (i % every === Math.floor(every / 2)) svg.append(el('text', { x: x + w / 2, y: H - 4, 'text-anchor': 'middle' }, new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(new Date(`${d.day}T12:00:00`))));
   });
-  return el('div', { cls: 'chart' }, svg);
+  return svg;
 }
 
 const itemLink = (i) => `#/tools/${encodeURIComponent(i.id)}`;
@@ -237,8 +253,8 @@ function tools(params) {
     body.replaceChildren(...(list.length ? list.map((i) => el('tr', { cls: 'row' },
       el('td', {}, el('div', {}, el('a', { cls: 'title', href: itemLink(i) }, i.name), el('span', { cls: 'tag' }, KIND[i.kind]), i.source.id !== 'you' && el('span', { cls: 'tag' }, i.source.label), i.off && el('span', { cls: 'tag' }, 'Off')), el('p', { cls: 'desc', title: i.description }, i.description || 'No description')),
       el('td', { cls: 'num' }, n0(i.usage.uses)),
-      el('td', { cls: 'small' }, ago(i.usage.last)),
-      el('td', {}, spark(i.usage.spark, i.kind === 'mcp' ? 'calls' : 'runs')),
+      el('td', { cls: 'small c-last' }, ago(i.usage.last)),
+      el('td', { cls: 'c-spark' }, spark(i.usage.spark, i.kind === 'mcp' ? 'calls' : 'runs')),
       el('td', {}, meter(i.usage.estimate)))) : [el('tr', {}, el('td', { colspan: 5, cls: 'empty' }, 'Nothing matches.'))]));
   };
   const chips = el('div', { cls: 'chips', role: 'group', 'aria-label': 'Kind' }, [['all', 'All'], ...kinds.map((k) => [k, `${KIND[k]}s`])].map(([k, label]) => el('button', { type: 'button', 'aria-pressed': String(view.kind === k), onclick: (e) => { view.kind = k; for (const b of chips.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); draw(); } }, label)));
